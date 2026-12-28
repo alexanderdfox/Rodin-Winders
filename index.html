@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rodin Coil Winding Mold Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom subtle grid background for CAD/CAM viewport */
+    .cad-grid {
+      background-size: 24px 24px;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-area, #print-area * {
+        visibility: visible;
+      }
+      #print-area {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-indigo-500/20 selection:text-indigo-600 dark:selection:text-indigo-300">
+  <!-- App Shell -->
+  <div class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 backdrop-blur-md bg-white/85 dark:bg-slate-900/85 border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <!-- Mold Ring Icon -->
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="8" />
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight">Rodin Coil Mold Generator</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Physical bobbin/former geometry only • 1:1 SVG &amp; DXF export</p>
+          </div>
+        </div>
+
+        <!-- Unit Toggle & Export Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700" role="group" aria-label="Units">
+            <button id="unit-mm" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm">
+              mm
+            </button>
+            <button id="unit-in" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+              inch
+            </button>
+          </div>
+
+          <button id="export-svg" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Export SVG
+          </button>
+
+          <button id="export-dxf" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 text-white shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            Export DXF
+          </button>
+
+          <button id="print-1to1" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer" title="Print 1:1 template">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            Print 1:1
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Status / Validation Toast -->
+    <div id="status-banner" class="hidden max-w-[1600px] w-full mx-auto px-4 sm:px-6 pt-3">
+      <div id="status-inner" class="rounded-xl px-4 py-2.5 text-xs font-medium flex items-center justify-between border">
+        <span id="status-text"></span>
+        <button id="status-close" type="button" class="ml-4 opacity-70 hover:opacity-100 cursor-pointer">✕</button>
+      </div>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Parametric Controls Panel -->
+      <section class="lg:col-span-4 xl:col-span-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <h2 class="text-sm font-semibold">Mold Parameters</h2>
+          <button id="reset-defaults" type="button" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
+            Reset defaults
+          </button>
+        </div>
+
+        <div class="p-4 space-y-5 text-sm">
+          <!-- Presets -->
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Vortex Slot Presets</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-preset="9" class="preset-btn px-2.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-500">
+                9-Peg Classic
+              </button>
+              <button type="button" data-preset="12" class="preset-btn px-2.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                12-Peg
+              </button>
+              <button type="button" data-preset="24" class="preset-btn px-2.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                24-Peg
+              </button>
+            </div>
+          </div>
+
+          <!-- Core Dimensions -->
+          <div class="space-y-3.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Core Geometry</div>
+
+            <div>
+              <div class="flex justify-between mb-1">
+                <label for="outer-dia" class="text-xs font-medium">Outer Diameter</label>
+                <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+              </div>
+              <input id="outer-dia" type="number" step="any" min="10" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <div class="flex justify-between mb-1">
+                <label for="inner-dia" class="text-xs font-medium">Inner Bore Diameter</label>
+                <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+              </div>
+              <input id="inner-dia" type="number" step="any" min="0" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="height" class="text-xs font-medium">Height / Thickness</label>
+                  <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+                </div>
+                <input id="height" type="number" step="any" min="1" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="wall" class="text-xs font-medium">Wall Thickness</label>
+                  <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+                </div>
+                <input id="wall" type="number" step="any" min="1" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Peg / Post Slots -->
+          <div class="space-y-3.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Peg / Post Slots</div>
+
+            <div>
+              <div class="flex justify-between mb-1">
+                <label for="peg-count" class="text-xs font-medium">Number of Peg/Post Slots</label>
+                <span id="peg-count-badge" class="font-mono text-xs text-indigo-600 dark:text-indigo-400">9</span>
+              </div>
+              <input id="peg-count" type="number" step="1" min="3" max="72" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="slot-width" class="text-xs font-medium">Slot Width</label>
+                  <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+                </div>
+                <input id="slot-width" type="number" step="any" min="0.5" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="slot-depth" class="text-xs font-medium">Slot Depth</label>
+                  <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+                </div>
+                <input id="slot-depth" type="number" step="any" min="0.5" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="slot-style" class="block text-xs font-medium mb-1">Slot / Post Profile</label>
+              <select id="slot-style" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="radial-notch">Radial Rim Notches</option>
+                <option value="cylindrical-peg">Cylindrical Peg Holes</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Centering Bore & Split Alignment -->
+          <div class="space-y-3.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Centering &amp; Split Mold</div>
+
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+              <span class="text-xs font-medium">Include Centering Hole</span>
+              <input id="centering-enabled" type="checkbox" class="param-input w-4 h-4 rounded accent-indigo-600 cursor-pointer" />
+            </label>
+
+            <div id="centering-dia-wrap">
+              <div class="flex justify-between mb-1">
+                <label for="centering-dia" class="text-xs font-medium">Centering Hole Diameter</label>
+                <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+              </div>
+              <input id="centering-dia" type="number" step="any" min="1" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <label class="flex items-center justify-between gap-3 cursor-pointer pt-1">
+              <span class="text-xs font-medium">Split-Mold Alignment Tabs / Pins</span>
+              <input id="split-tabs-enabled" type="checkbox" class="param-input w-4 h-4 rounded accent-indigo-600 cursor-pointer" />
+            </label>
+
+            <div id="split-tabs-opts" class="grid grid-cols-2 gap-2.5">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="pin-dia" class="text-xs font-medium">Pin Diameter</label>
+                  <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+                </div>
+                <input id="pin-dia" type="number" step="any" min="1" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <label for="tab-size" class="text-xs font-medium">Tab Size</label>
+                  <span class="font-mono text-xs text-slate-500 dark:text-slate-400" data-unit-label>mm</span>
+                </div>
+                <input id="tab-size" type="number" step="any" min="1" class="param-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live SVG Viewport & Calibration -->
+      <section class="lg:col-span-8 xl:col-span-9 space-y-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <!-- View Toolbar -->
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+              <button id="view-top" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm cursor-pointer">
+                Top-Down Ring
+              </button>
+              <button id="view-section" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                Cross-Section
+              </button>
+              <button id="view-split" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                Split-Half Mold
+              </button>
+            </div>
+
+            <div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="show-guides" type="checkbox" checked class="rounded accent-indigo-600 cursor-pointer" />
+                <span>PCD &amp; Axes</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="show-ruler" type="checkbox" checked class="rounded accent-indigo-600 cursor-pointer" />
+                <span>Calibration Ruler</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Canvas Frame -->
+          <div id="print-area" class="cad-grid relative w-full min-h-[460px] sm:min-h-[560px] flex items-center justify-center p-4 sm:p-8 overflow-hidden">
+            <svg id="mold-preview" class="w-full h-full max-h-[620px] select-none" viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rodin coil mold preview">
+              <!-- Dynamically rendered by JS -->
+            </svg>
+          </div>
+
+          <!-- Spec Readout Footer -->
+          <div class="px-4 py-3 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+              <div class="text-slate-400">Pitch Circle Ø</div>
+              <div id="spec-pcd" class="font-mono font-medium mt-0.5">—</div>
+            </div>
+            <div>
+              <div class="text-slate-400">Angular Pitch</div>
+              <div id="spec-pitch" class="font-mono font-medium mt-0.5">—</div>
+            </div>
+            <div>
+              <div class="text-slate-400">Rim Bridge</div>
+              <div id="spec-bridge" class="font-mono font-medium mt-0.5">—</div>
+            </div>
+            <div>
+              <div class="text-slate-400">DXF Units</div>
+              <div id="spec-dxf-units" class="font-mono font-medium mt-0.5">mm (1:1)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * Rodin Coil Winding Mold Generator
+     * All internal geometry calculations are stored in millimeters (mm) for
+     * exact 1:1 SVG and DXF export, and converted for display when in inches.
+     */
+    (function () {
+      const MM_PER_INCH = 25.4;
+
+      const DEFAULTS = {
+        unit: 'mm',
+        view: 'top',
+        outerDia: 140,
+        innerDia: 56,
+        height: 24,
+        wall: 12,
+        pegCount: 9,
+        slotWidth: 6,
+        slotDepth: 8,
+        slotStyle: 'radial-notch',
+        centeringEnabled: true,
+        centeringDia: 12,
+        splitTabsEnabled: true,
+        pinDia: 5,
+        tabSize: 10,
+        showGuides: true,
+        showRuler: true,
+      };
+
+      const state = { ...DEFAULTS };
+
+      // DOM references
+      const els = {
+        unitMm: document.getElementById('unit-mm'),
+        unitIn: document.getElementById('unit-in'),
+        exportSvg: document.getElementById('export-svg'),
+        exportDxf: document.getElementById('export-dxf'),
+        print1to1: document.getElementById('print-1to1'),
+        resetDefaults: document.getElementById('reset-defaults'),
+        statusBanner: document.getElementById('status-banner'),
+        statusInner: document.getElementById('status-inner'),
+        statusText: document.getElementById('status-text'),
+        statusClose: document.getElementById('status-close'),
+        outerDia: document.getElementById('outer-dia'),
+        innerDia: document.getElementById('inner-dia'),
+        height: document.getElementById('height'),
+        wall: document.getElementById('wall'),
+        pegCount: document.getElementById('peg-count'),
+        pegCountBadge: document.getElementById('peg-count-badge'),
+        slotWidth: document.getElementById('slot-width'),
+        slotDepth: document.getElementById('slot-depth'),
+        slotStyle: document.getElementById('slot-style'),
+        centeringEnabled: document.getElementById('centering-enabled'),
+        centeringDia: document.getElementById('centering-dia'),
+        centeringDiaWrap: document.getElementById('centering-dia-wrap'),
+        splitTabsEnabled: document.getElementById('split-tabs-enabled'),
+        splitTabsOpts: document.getElementById('split-tabs-opts'),
+        pinDia: document.getElementById('pin-dia'),
+        tabSize: document.getElementById('tab-size'),
+        viewTop: document.getElementById('view-top'),
+        viewSection: document.getElementById('view-section'),
+        viewSplit: document.getElementById('view-split'),
+        showGuides: document.getElementById('show-guides'),
+        showRuler: document.getElementById('show-ruler'),
+        svg: document.getElementById('mold-preview'),
+        specPcd: document.getElementById('spec-pcd'),
+        specPitch: document.getElementById('spec-pitch'),
+        specBridge: document.getElementById('spec-bridge'),
+        specDxfUnits: document.getElementById('spec-dxf-units'),
+      };
+
+      function showStatus(message, type = 'info') {
+        const styles = {
+          info: 'bg-indigo-50 text-indigo-900 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:border-indigo-800',
+          warn: 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800',
+          error: 'bg-rose-50 text-rose-900 border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800',
+        };
+        els.statusInner.className = `rounded-xl px-4 py-2.5 text-xs font-medium flex items-center justify-between border ${styles[type] || styles.info}`;
+        els.statusText.textContent = message;
+        els.statusBanner.classList.remove('hidden');
+      }
+
+      function hideStatus() {
+        els.statusBanner.classList.add('hidden');
+      }
+
+      function toDisplay(mm) {
+        return state.unit === 'in' ? mm / MM_PER_INCH : mm;
+      }
+
+      function fromDisplay(val) {
+        return state.unit === 'in' ? val * MM_PER_INCH : val;
+      }
+
+      function fmt(mm, decimals = 2) {
+        const v = toDisplay(mm);
+        return `${v.toFixed(state.unit === 'in' ? Math.max(decimals, 3) : decimals)} ${state.unit}`;
+      }
+
+      function syncInputsFromState() {
+        const dec = state.unit === 'in' ? 3 : 1;
+        els.outerDia.value = Number(toDisplay(state.outerDia).toFixed(dec));
+        els.innerDia.value = Number(toDisplay(state.innerDia).toFixed(dec));
+        els.height.value = Number(toDisplay(state.height).toFixed(dec));
+        els.wall.value = Number(toDisplay(state.wall).toFixed(dec));
+        els.pegCount.value = state.pegCount;
+        els.pegCountBadge.textContent = String(state.pegCount);
+        els.slotWidth.value = Number(toDisplay(state.slotWidth).toFixed(dec));
+        els.slotDepth.value = Number(toDisplay(state.slotDepth).toFixed(dec));
+        els.slotStyle.value = state.slotStyle;
+        els.centeringEnabled.checked = state.centeringEnabled;
+        els.centeringDia.value = Number(toDisplay(state.centeringDia).toFixed(dec));
+        els.splitTabsEnabled.checked = state.splitTabsEnabled;
+        els.pinDia.value = Number(toDisplay(state.pinDia).toFixed(dec));
+        els.tabSize.value = Number(toDisplay(state.tabSize).toFixed(dec));
+
+        els.centeringDiaWrap.classList.toggle('opacity-50', !state.centeringEnabled);
+        els.centeringDia.disabled = !state.centeringEnabled;
+        els.splitTabsOpts.classList.toggle('opacity-50', !state.splitTabsEnabled);
+        els.pinDia.disabled = !state.splitTabsEnabled;
+        els.tabSize.disabled = !state.splitTabsEnabled;
+
+        document.querySelectorAll('[data-unit-label]').forEach((el) => {
+          el.textContent = state.unit;
+        });
+
+        const activeBtn = ['bg-white', 'dark:bg-slate-900', 'text-slate-900', 'dark:text-white', 'shadow-sm'];
+        const inactiveBtn = ['text-slate-600', 'dark:text-slate-300'];
+        [els.unitMm, els.unitIn].forEach((btn) => {
+          const isActive = (btn === els.unitMm && state.unit === 'mm') || (btn === els.unitIn && state.unit === 'in');
+          activeBtn.forEach((c) => btn.classList.toggle(c, isActive));
+          inactiveBtn.forEach((c) => btn.classList.toggle(c, !isActive));
+        });
+
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          const p = Number(btn.dataset.preset);
+          const match = p === state.pegCount;
+          btn.className = match
+            ? 'preset-btn px-2.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-500'
+            : 'preset-btn px-2.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800';
+        });
+
+        [els.viewTop, els.viewSection, els.viewSplit].forEach((btn) => {
+          const key = btn.id.replace('view-', '');
+          const isActive = state.view === key;
+          btn.className = isActive
+            ? 'px-3 py-1.5 text-xs font-medium rounded-lg transition bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm cursor-pointer'
+            : 'px-3 py-1.5 text-xs font-medium rounded-lg transition text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer';
+        });
+
+        els.specDxfUnits.textContent = `${state.unit} (1:1)`;
+      }
+
+      function readInputsToState() {
+        const outer = Math.max(12, fromDisplay(parseFloat(els.outerDia.value) || DEFAULTS.outerDia));
+        const inner = Math.max(0, Math.min(outer - 6, fromDisplay(parseFloat(els.innerDia.value) || 0)));
+        const height = Math.max(2, fromDisplay(parseFloat(els.height.value) || DEFAULTS.height));
+        const wall = Math.max(1.5, Math.min((outer - inner) * 0.45, fromDisplay(parseFloat(els.wall.value) || DEFAULTS.wall)));
+        const pegCount = Math.max(3, Math.min(72, Math.round(parseFloat(els.pegCount.value) || DEFAULTS.pegCount)));
+        const slotWidth = Math.max(0.5, fromDisplay(parseFloat(els.slotWidth.value) || DEFAULTS.slotWidth));
+        const slotDepth = Math.max(0.5, fromDisplay(parseFloat(els.slotDepth.value) || DEFAULTS.slotDepth));
+        const centeringDia = Math.max(1, fromDisplay(parseFloat(els.centeringDia.value) || DEFAULTS.centeringDia));
+        const pinDia = Math.max(1, fromDisplay(parseFloat(els.pinDia.value) || DEFAULTS.pinDia));
+        const tabSize = Math.max(1, fromDisplay(parseFloat(els.tabSize.value) || DEFAULTS.tabSize));
+
+        state.outerDia = outer;
+        state.innerDia = inner;
+        state.height = height;
+        state.wall = wall;
+        state.pegCount = pegCount;
+        state.slotWidth = slotWidth;
+        state.slotDepth = slotDepth;
+        state.slotStyle = els.slotStyle.value === 'cylindrical-peg' ? 'cylindrical-peg' : 'radial-notch';
+        state.centeringEnabled = els.centeringEnabled.checked;
+        state.centeringDia = centeringDia;
+        state.splitTabsEnabled = els.splitTabsEnabled.checked;
+        state.pinDia = pinDia;
+        state.tabSize = tabSize;
+
+        els.pegCountBadge.textContent = String(pegCount);
+
+        // Sanity checks
+        const rOuter = outer / 2;
+        const rInner = inner / 2;
+        const pcdDia = outer - slotDepth;
+        const pitchArc = (Math.PI * pcdDia) / pegCount;
+        if (slotWidth >= pitchArc * 0.85) {
+          showStatus('Warning: Slot width is very close to angular pitch; adjacent slots may overlap.', 'warn');
+        } else if (rOuter - slotDepth <= rInner + 1) {
+          showStatus('Warning: Slot depth intrudes deeply into the inner bore wall.', 'warn');
+        } else {
+          hideStatus();
+        }
+      }
+
+      /**
+       * Computes geometric primitives in mm for top-down ring (and split half)
+       */
+      function computeMoldGeometry() {
+        const rOuter = state.outerDia / 2;
+        const rInner = state.innerDia / 2;
+        const rPcd = rOuter - state.slotDepth / 2;
+        const pitchDeg = 360 / state.pegCount;
+        const rimBridge = Math.max(0, (state.outerDia - state.innerDia) / 2 - state.slotDepth);
+
+        const pegs = [];
+        for (let i = 0; i < state.pegCount; i++) {
+          const angleDeg = i * pitchDeg - 90;
+          const angleRad = (angleDeg * Math.PI) / 180;
+          pegs.push({
+            index: i,
+            angleDeg,
+            angleRad,
+            x: Math.cos(angleRad) * rPcd,
+            y: Math.sin(angleRad) * rPcd,
+          });
+        }
+
+        const pins = [];
+        if (state.splitTabsEnabled) {
+          const pinRadius = (rOuter + rInner) / 2;
+          // Place alignment pins at 0° and 180° (split seam)
+          [0, 180].forEach((deg) => {
+            const rad = (deg * Math.PI) / 180;
+            pins.push({
+              x: Math.cos(rad) * pinRadius,
+              y: Math.sin(rad) * pinRadius,
+              r: state.pinDia / 2,
+            });
+          });
+        }
+
+        return {
+          rOuter,
+          rInner,
+          rPcd,
+          pitchDeg,
+          rimBridge,
+          pegs,
+          pins,
+        };
+      }
+
+      /**
+       * Builds SVG path for the outer ring with radial rim notches (if radial-notch mode)
+       */
+      function buildOuterRingPath(geom, halfOnly = false) {
+        const { rOuter, rInner, pegs } = geom;
+        const halfSlotAngle = (state.slotWidth / (2 * rOuter)) * (180 / Math.PI);
+
+        const polar = (r, deg) => {
+          const rad = (deg * Math.PI) / 180;
+          return [Math.cos(rad) * r, Math.sin(rad) * r];
+        };
+
+        if (state.slotStyle === 'cylindrical-peg' && !halfOnly) {
+          // Simple outer circle + inner bore circle (pegs are separate circles)
+          const outerD = `M ${rOuter} 0 A ${rOuter} ${rOuter} 0 1 0 ${-rOuter} 0 A ${rOuter} ${rOuter} 0 1 0 ${rOuter} 0 Z`;
+          const innerD = rInner > 0.1
+            ? ` M ${rInner} 0 A ${rInner} ${rInner} 0 1 1 ${-rInner} 0 A ${rInner} ${rInner} 0 1 1 ${rInner} 0 Z`
+            : '';
+          return outerD + innerD;
+        }
+
+        // Build notched outer boundary
+        const startDeg = halfOnly ? -90 : -90;
+        const endDeg = halfOnly ? 90 : 270;
+        const rSlotBase = Math.max(rInner + 0.5, rOuter - state.slotDepth);
+
+        const pts = [];
+        const relevantPegs = pegs.filter((p) => {
+          let a = ((p.angleDeg + 90) % 360 + 360) % 360; // 0..360 starting at top
+          if (halfOnly) {
+            return a <= 180;
+          }
+          return true;
+        });
+
+        // Construct segments along outer rim
+        let d = '';
+        if (halfOnly) {
+          const [sx, sy] = polar(rOuter, -90);
+          d = `M ${sx.toFixed(3)} ${sy.toFixed(3)} `;
+          const sorted = [...pegs]
+            .map((p) => ({ ...p, norm: ((p.angleDeg + 90) % 360 + 360) % 360 }))
+            .filter((p) => p.norm > 0 && p.norm < 180)
+            .sort((a, b) => a.norm - b.norm);
+
+          let curDeg = -90;
+          for (const p of sorted) {
+            const a1 = p.angleDeg - halfSlotAngle;
+            const a2 = p.angleDeg + halfSlotAngle;
+            const [x1, y1] = polar(rOuter, a1);
+            const [x2, y2] = polar(rSlotBase, a1);
+            const [x3, y3] = polar(rSlotBase, a2);
+            const [x4, y4] = polar(rOuter, a2);
+            const largeArc = (a1 - curDeg) > 180 ? 1 : 0;
+            d += `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x1.toFixed(3)} ${y1.toFixed(3)} `;
+            d += `L ${x2.toFixed(3)} ${y2.toFixed(3)} L ${x3.toFixed(3)} ${y3.toFixed(3)} L ${x4.toFixed(3)} ${y4.toFixed(3)} `;
+            curDeg = a2;
+          }
+          const [ex, ey] = polar(rOuter, 90);
+          d += `A ${rOuter} ${rOuter} 0 0 1 ${ex.toFixed(3)} ${ey.toFixed(3)} `;
+
+          // Add split-mold alignment tabs along flat seam (x = 0)
+          if (state.splitTabsEnabled) {
+            const tabHalf = state.tabSize / 2;
+            const tabDepth = Math.min(state.tabSize * 0.55, state.wall * 0.7);
+            const yMid = 0;
+            d += `L ${tabDepth.toFixed(3)} ${(yMid + tabHalf).toFixed(3)} L ${tabDepth.toFixed(3)} ${(yMid - tabHalf).toFixed(3)} L 0 ${(-tabHalf).toFixed(3)} `;
+          }
+
+          // Inner half-bore arc back to -90
+          if (rInner > 0.1) {
+            const [ix1, iy1] = polar(rInner, 90);
+            const [ix2, iy2] = polar(rInner, -90);
+            d += `L ${ix1.toFixed(3)} ${iy1.toFixed(3)} A ${rInner} ${rInner} 0 1 1 ${ix2.toFixed(3)} ${iy2.toFixed(3)} Z`;
+          } else {
+            d += 'Z';
+          }
+          return d;
+        }
+
+        // Full 360-degree notched ring
+        const sortedFull = [...pegs].sort((a, b) => a.angleDeg - b.angleDeg);
+        let curDeg = sortedFull[sortedFull.length - 1].angleDeg + halfSlotAngle - 360;
+        const [startX, startY] = polar(rOuter, curDeg);
+        d = `M ${startX.toFixed(3)} ${startY.toFixed(3)} `;
+
+        for (const p of sortedFull) {
+          const a1 = p.angleDeg - halfSlotAngle;
+          const a2 = p.angleDeg + halfSlotAngle;
+          const [x1, y1] = polar(rOuter, a1);
+          const [x2, y2] = polar(rSlotBase, a1);
+          const [x3, y3] = polar(rSlotBase, a2);
+          const [x4, y4] = polar(rOuter, a2);
+          const span = a1 - curDeg;
+          const largeArc = span > 180 ? 1 : 0;
+          if (span > 0.01) {
+            d += `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x1.toFixed(3)} ${y1.toFixed(3)} `;
+          }
+          d += `L ${x2.toFixed(3)} ${y2.toFixed(3)} L ${x3.toFixed(3)} ${y3.toFixed(3)} L ${x4.toFixed(3)} ${y4.toFixed(3)} `;
+          curDeg = a2;
+        }
+        d += 'Z';
+
+        if (rInner > 0.1) {
+          d += ` M ${rInner} 0 A ${rInner} ${rInner} 0 1 1 ${-rInner} 0 A ${rInner} ${rInner} 0 1 1 ${rInner} 0 Z`;
+        }
+        return d;
+      }
+
+      /**
+       * Renders the live SVG preview (with calibration ruler & view modes)
+       */
+      function renderPreview() {
+        const geom = computeMoldGeometry();
+
+        // Update spec footer
+        els.specPcd.textContent = fmt(geom.rPcd * 2);
+        els.specPitch.textContent = `${geom.pitchDeg.toFixed(2)}°`;
+        els.specBridge.textContent = fmt(geom.rimBridge);
+
+        const vbW = 800;
+        const vbH = 600;
+        els.svg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+        const parts = [];
+        const strokeMain = '#4f46e5';
+        const fillMold = 'rgba(79, 70, 229, 0.11)';
+        const strokeGuide = 'rgba(100, 116, 139, 0.55)';
+
+        if (state.view === 'section') {
+          // Cross-section profile (height vs outer/inner diameter & wall)
+          const scale = Math.min(540 / Math.max(state.outerDia, 40), 260 / Math.max(state.height, 10));
+          const wPx = state.outerDia * scale;
+          const hPx = state.height * scale;
+          const wallPx = Math.min(state.wall * scale, wPx * 0.42);
+          const cx = vbW / 2;
+          const cy = vbH / 2 - 15;
+          const x0 = cx - wPx / 2;
+          const y0 = cy - hPx / 2;
+
+          // Base plate + two side walls forming U-channel bobbin cross-section
+          const baseH = Math.max(6, wallPx * 0.65);
+          parts.push(`<rect x="${x0}" y="${y0}" width="${wPx}" height="${hPx}" rx="4" fill="${fillMold}" stroke="${strokeMain}" stroke-width="2" />`);
+          parts.push(`<rect x="${x0 + wallPx}" y="${y0}" width="${Math.max(0, wPx - wallPx * 2)}" height="${Math.max(0, hPx - baseH)}" fill="#eef2ff" class="dark:fill-slate-950" stroke="${strokeMain}" stroke-width="1.5" stroke-dasharray="5 4" />`);
+
+          if (state.centeringEnabled) {
+            const borePx = Math.min(state.centeringDia * scale, wPx * 0.35);
+            parts.push(`<rect x="${cx - borePx / 2}" y="${y0 + hPx - baseH}" width="${borePx}" height="${baseH}" fill="#eef2ff" class="dark:fill-slate-950" stroke="${strokeMain}" stroke-width="1.5" />`);
+          }
+
+          // Dimension callouts
+          parts.push(`<text x="${cx}" y="${y0 - 14}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="currentColor">OD: ${fmt(state.outerDia)}</text>`);
+          parts.push(`<text x="${x0 + wPx + 14}" y="${cy}" dominant-baseline="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="currentColor">H: ${fmt(state.height)}</text>`);
+        } else {
+          const isSplit = state.view === 'split';
+          const maxSpan = isSplit ? state.outerDia * 1.35 : state.outerDia;
+          const scale = Math.min(460 / Math.max(maxSpan, 20), 420 / Math.max(state.outerDia, 20));
+          const cx = vbW / 2;
+          const cy = vbH / 2 - 12;
+
+          parts.push(`<g transform="translate(${cx}, ${cy}) scale(${scale})">`);
+
+          if (state.showGuides) {
+            // Axes
+            parts.push(`<line x1="${-geom.rOuter * 1.15}" y1="0" x2="${geom.rOuter * 1.15}" y2="0" stroke="${strokeGuide}" stroke-width="${0.7 / scale}" stroke-dasharray="6 4" />`);
+            parts.push(`<line x1="0" y1="${-geom.rOuter * 1.15}" x2="0" y2="${geom.rOuter * 1.15}" stroke="${strokeGuide}" stroke-width="${0.7 / scale}" stroke-dasharray="6 4" />`);
+            // Pitch circle
+            parts.push(`<circle cx="0" cy="0" r="${geom.rPcd}" fill="none" stroke="${strokeGuide}" stroke-width="${0.6 / scale}" stroke-dasharray="3 3" />`);
+          }
+
+          if (!isSplit) {
+            const pathD = buildOuterRingPath(geom, false);
+            parts.push(`<path d="${pathD}" fill="${fillMold}" fill-rule="evenodd" stroke="${strokeMain}" stroke-width="${1.6 / scale}" />`);
+
+            if (state.slotStyle === 'cylindrical-peg') {
+              for (const p of geom.pegs) {
+                parts.push(`<circle cx="${p.x.toFixed(3)}" cy="${p.y.toFixed(3)}" r="${(state.slotWidth / 2).toFixed(3)}" fill="#eef2ff" class="dark:fill-slate-950" stroke="${strokeMain}" stroke-width="${1.2 / scale}" />`);
+              }
+            }
+
+            if (state.splitTabsEnabled) {
+              for (const pin of geom.pins) {
+                parts.push(`<circle cx="${pin.x.toFixed(3)}" cy="${pin.y.toFixed(3)}" r="${pin.r.toFixed(3)}" fill="none" stroke="#0ea5e9" stroke-width="${1.2 / scale}" stroke-dasharray="3 2" />`);
+              }
+            }
+          } else {
+            // Split-half mold: render two halves side-by-side with gap
+            const gap = Math.max(8, state.outerDia * 0.14);
+            const halfPath = buildOuterRingPath(geom, true);
+            parts.push(`<g transform="translate(${-gap / 2}, 0)"><path d="${halfPath}" fill="${fillMold}" stroke="${strokeMain}" stroke-width="${1.5 / scale}" /></g>`);
+            parts.push(`<g transform="translate(${gap / 2}, 0) scale(-1, 1)"><path d="${halfPath}" fill="${fillMold}" stroke="${strokeMain}" stroke-width="${1.5 / scale}" /></g>`);
+          }
+
+          if (state.centeringEnabled) {
+            const cr = Math.min(state.centeringDia / 2, Math.max(1, geom.rInner * 0.85));
+            parts.push(`<circle cx="0" cy="0" r="${cr.toFixed(3)}" fill="none" stroke="#f59e0b" stroke-width="${1.2 / scale}" />`);
+          }
+
+          parts.push('</g>');
+        }
+
+        // Calibration Ruler (100mm or 4in reference bar)
+        if (state.showRuler) {
+          const refMm = state.unit === 'in' ? 4 * MM_PER_INCH : 100;
+          const refLabel = state.unit === 'in' ? '4" Calibration Ref' : '100 mm Calibration Ref';
+          const pxPerMm = 2.4;
+          const barW = Math.min(340, refMm * pxPerMm);
+          const rx = 28;
+          const ry = vbH - 36;
+
+          parts.push(`<g transform="translate(${rx}, ${ry})">`);
+          parts.push(`<rect x="-8" y="-22" width="${barW + 16}" height="34" rx="6" fill="rgba(255,255,255,0.85)" class="dark:fill-slate-900/90" stroke="rgba(148,163,184,0.35)" />`);
+          parts.push(`<line x1="0" y1="0" x2="${barW}" y2="0" stroke="currentColor" stroke-width="2" />`);
+          const ticks = 10;
+          for (let t = 0; t <= ticks; t++) {
+            const tx = (barW / ticks) * t;
+            const th = t % 5 === 0 ? 10 : 6;
+            parts.push(`<line x1="${tx.toFixed(1)}" y1="${-th}" x2="${tx.toFixed(1)}" y2="0" stroke="currentColor" stroke-width="1.5" />`);
+          }
+          parts.push(`<text x="${barW + 14}" y="4" font-family="JetBrains Mono, monospace" font-size="11" fill="currentColor">${refLabel}</text>`);
+          parts.push('</g>');
+        }
+
+        els.svg.innerHTML = parts.join('\n');
+      }
+
+      /**
+       * Generates a 1:1 physical SVG file (in mm or inch units)
+       */
+      function buildExportSvg() {
+        const geom = computeMoldGeometry();
+        const scale = state.unit === 'in' ? 1 / MM_PER_INCH : 1;
+        const unitStr = state.unit;
+        const pad = state.outerDia * 0.6;
+        const span = state.outerDia + pad * 2;
+        const cx = span / 2;
+        const cy = span / 2;
+
+        const pathD = buildOuterRingPath(geom, state.view === 'split');
+        const rOuter = geom.rOuter * scale;
+        const rInner = geom.rInner * scale;
+
+        const lines = [
+          `<?xml version="1.0" encoding="UTF-8"?>`,
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${(span * scale).toFixed(4)}${unitStr}" height="${(span * scale).toFixed(4)}${unitStr}" viewBox="${(-cx * scale).toFixed(4)} ${(-cy * scale).toFixed(4)} ${(span * scale).toFixed(4)} ${(span * scale).toFixed(4)}">`,
+          `  <g fill="none" stroke="#000000" stroke-width="${(0.25 * scale).toFixed(4)}">`,
+          `    <path d="${pathD}" transform="scale(${scale})" fill-rule="evenodd" />`,
+        ];
+
+        if (state.slotStyle === 'cylindrical-peg') {
+          for (const p of geom.pegs) {
+            lines.push(`    <circle cx="${(p.x * scale).toFixed(4)}" cy="${(p.y * scale).toFixed(4)}" r="${((state.slotWidth / 2) * scale).toFixed(4)}" />`);
+          }
+        }
+        if (state.centeringEnabled) {
+          lines.push(`    <circle cx="0" cy="0" r="${((state.centeringDia / 2) * scale).toFixed(4)}" />`);
+        }
+        if (state.splitTabsEnabled) {
+          for (const pin of geom.pins) {
+            lines.push(`    <circle cx="${(pin.x * scale).toFixed(4)}" cy="${(pin.y * scale).toFixed(4)}" r="${(pin.r * scale).toFixed(4)}" />`);
+          }
+        }
+
+        lines.push('  </g>', '</svg>');
+        return lines.join('\n');
+      }
+
+      /**
+       * Generates a minimal, CAD-compatible 1:1 DXF (R12/AC1009 CIRCLE entities)
+       */
+      function buildExportDxf() {
+        const geom = computeMoldGeometry();
+        const s = state.unit === 'in' ? 1 / MM_PER_INCH : 1;
+        const insunits = state.unit === 'in' ? 1 : 4;
+
+        const out = [
+          '0', 'SECTION',
+          '2', 'HEADER',
+          '9', '$ACADVER', '1', 'AC1009',
+          '9', '$INSUNITS', '70', String(insunits),
+          '0', 'ENDSEC',
+          '0', 'SECTION',
+          '2', 'ENTITIES',
+        ];
+
+        const addCircle = (layer, x, y, r) => {
+          out.push(
+            '0', 'CIRCLE',
+            '8', layer,
+            '10', (x * s).toFixed(4),
+            '20', (y * s).toFixed(4),
+            '30', '0.0',
+            '40', (r * s).toFixed(4)
+          );
+        };
+
+        addCircle('OUTER_RIM', 0, 0, geom.rOuter);
+        if (geom.rInner > 0.1) {
+          addCircle('INNER_BORE', 0, 0, geom.rInner);
+        }
+        addCircle('PITCH_CIRCLE', 0, 0, geom.rPcd);
+
+        for (const p of geom.pegs) {
+          addCircle('PEG_SLOTS', p.x, p.y, state.slotWidth / 2);
+        }
+        if (state.centeringEnabled) {
+          addCircle('CENTERING_HOLE', 0, 0, state.centeringDia / 2);
+        }
+        if (state.splitTabsEnabled) {
+          for (const pin of geom.pins) {
+            addCircle('ALIGNMENT_PINS', pin.x, pin.y, pin.r);
+          }
+        }
+
+        out.push('0', 'ENDSEC', '0', 'EOF');
+        return out.join('\n');
+      }
+
+      function downloadFile(content, filename, mimeType) {
+        try {
+          const blob = new Blob([content], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showStatus(`Downloaded ${filename} (1:1 ${state.unit}).`, 'info');
+        } catch (err) {
+          showStatus('Export failed in this environment.', 'error');
+        }
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.param-input').forEach((input) => {
+        input.addEventListener('input', () => {
+          readInputsToState();
+          syncInputsFromState();
+          renderPreview();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.pegCount = Number(btn.dataset.preset) || 9;
+          syncInputsFromState();
+          renderPreview();
+        });
+      });
+
+      els.unitMm.addEventListener('click', () => {
+        state.unit = 'mm';
+        syncInputsFromState();
+        renderPreview();
+      });
+
+      els.unitIn.addEventListener('click', () => {
+        state.unit = 'in';
+        syncInputsFromState();
+        renderPreview();
+      });
+
+      [els.viewTop, els.viewSection, els.viewSplit].forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.view = btn.id.replace('view-', '');
+          syncInputsFromState();
+          renderPreview();
+        });
+      });
+
+      els.showGuides.addEventListener('change', () => {
+        state.showGuides = els.showGuides.checked;
+        renderPreview();
+      });
+
+      els.showRuler.addEventListener('change', () => {
+        state.showRuler = els.showRuler.checked;
+        renderPreview();
+      });
+
+      els.exportSvg.addEventListener('click', () => {
+        const svg = buildExportSvg();
+        downloadFile(svg, `rodin-mold-${state.pegCount}peg-${state.unit}.svg`, 'image/svg+xml;charset=utf-8');
+      });
+
+      els.exportDxf.addEventListener('click', () => {
+        const dxf = buildExportDxf();
+        downloadFile(dxf, `rodin-mold-${state.pegCount}peg-${state.unit}.dxf`, 'application/dxf');
+      });
+
+      els.print1to1.addEventListener('click', () => {
+        window.print();
+      });
+
+      els.resetDefaults.addEventListener('click', () => {
+        Object.assign(state, DEFAULTS);
+        hideStatus();
+        syncInputsFromState();
+        renderPreview();
+      });
+
+      els.statusClose.addEventListener('click', hideStatus);
+
+      // Initial render
+      syncInputsFromState();
+      renderPreview();
+    })();
+  </script>
+</body>
+</html>
